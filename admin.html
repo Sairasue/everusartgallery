@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex">
+    <title>EVERUS | Owner page</title>
+    <style>
+        /* Simple owner page: approve artworks and see tour bookings */
+        :root { --gold: #d4af37; }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { background: #0b0907; color: #f1e9d8; font-family: system-ui, sans-serif; line-height: 1.5; padding: 24px; }
+        h1, h2 { font-family: Georgia, serif; font-weight: 500; color: var(--gold); }
+        h1 { margin-bottom: 4px; letter-spacing: .2em; }
+        h2 { margin: 36px 0 14px; font-size: 1.3rem; }
+        a { color: var(--gold); }
+        .wrap { max-width: 1000px; margin: 0 auto; }
+        .muted { color: #b8ad95; font-size: .9rem; }
+        .box { background: #17130e; border: 1px solid rgba(212,175,55,.3); border-radius: 6px; padding: 22px; margin-top: 18px; }
+        form { display: grid; gap: 12px; max-width: 380px; }
+        input { padding: 11px 12px; font: inherit; color: #f1e9d8; background: #0b0907; border: 1px solid rgba(212,175,55,.35); border-radius: 4px; }
+        button { padding: 10px 18px; font: 600 .8rem system-ui; letter-spacing: .1em; cursor: pointer; border-radius: 30px; border: 1px solid var(--gold); background: transparent; color: var(--gold); }
+        button:hover { background: var(--gold); color: #0b0907; }
+        button.go { background: var(--gold); color: #0b0907; }
+        button.bad { border-color: #ff8f8f; color: #ff8f8f; }
+        button.bad:hover { background: #ff8f8f; color: #0b0907; }
+        .row { display: grid; grid-template-columns: 150px 1fr; gap: 18px; padding: 16px; margin-bottom: 14px; background: #17130e; border: 1px solid rgba(212,175,55,.25); border-radius: 6px; }
+        .row img { width: 150px; height: 150px; object-fit: cover; border-radius: 4px; background: #0b0907; }
+        .row h3 { font-family: Georgia, serif; font-weight: 500; }
+        .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+        .tag { display: inline-block; font-size: .7rem; letter-spacing: .12em; padding: 2px 10px; border: 1px solid var(--gold); border-radius: 20px; color: var(--gold); margin-right: 6px; }
+        .error { color: #ff8f8f; min-height: 1.4em; }
+        @media (max-width: 600px) { .row { grid-template-columns: 1fr; } .row img { width: 100%; height: 200px; } }
+    </style>
+</head>
+<body>
+<div class="wrap">
+    <h1>EVERUS</h1>
+    <p class="muted">Owner page · <a href="index.html">back to the website</a></p>
+
+    <!-- Login -->
+    <section class="box" id="loginBox">
+        <h2 style="margin-top:0">Owner login</h2>
+        <p class="muted" id="setupNote"></p>
+        <form id="loginForm">
+            <input type="email" id="email" placeholder="Owner email" autocomplete="username" required>
+            <input type="password" id="password" placeholder="Password" autocomplete="current-password" required>
+            <button class="go" type="submit">Log in</button>
+            <p class="error" id="loginError" role="alert"></p>
+        </form>
+    </section>
+
+    <!-- Dashboard (hidden until you log in) -->
+    <section id="dashboard" hidden>
+        <h2>Waiting for approval</h2>
+        <div id="pendingList"></div>
+        <h2>Approved (shown on the website and in the 3D museum)</h2>
+        <div id="approvedList"></div>
+        <h2>Rejected</h2>
+        <div id="rejectedList"></div>
+        <h2>Tour bookings</h2>
+        <div id="bookingList"></div>
+    </section>
+</div>
+
+<script type="module">
+import { CONFIG } from './config.js';
+import { publicUrl, supabaseReady } from './data.js';
+
+const $ = (id) => document.getElementById(id);
+const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let token = '';
+
+if (!supabaseReady()) {
+    $('setupNote').textContent = 'Not connected yet: paste your Supabase URL and anon key into config.js first (see supabase-setup.sql).';
+}
+
+/* Talk to the Supabase database as the logged-in owner */
+async function api(path, options = {}) {
+    const res = await fetch(`${CONFIG.supabaseUrl}/rest/v1/${path}`, {
+        ...options,
+        headers: { apikey: CONFIG.supabaseAnonKey, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', ...(options.headers || {}) },
+    });
+    if (!res.ok) throw new Error(await res.text());
+    return res.status === 204 ? null : res.json();
+}
+
+/* ----- Login ----- */
+$('loginForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    $('loginError').textContent = '';
+    if (!supabaseReady()) { $('loginError').textContent = 'Add your Supabase keys to config.js first.'; return; }
+    try {
+        const res = await fetch(`${CONFIG.supabaseUrl}/auth/v1/token?grant_type=password`, {
+            method: 'POST',
+            headers: { apikey: CONFIG.supabaseAnonKey, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email: $('email').value, password: $('password').value }),
+        });
+        if (!res.ok) throw new Error('Wrong email or password.');
+        token = (await res.json()).access_token;
+        $('loginBox').hidden = true;
+        $('dashboard').hidden = false;
+        refresh();
+    } catch (err) { $('loginError').textContent = err.message; }
+});
+
+/* ----- Draw the lists ----- */
+function artworkRow(a) {
+    const model = a.model_path ? `<a href="${esc(publicUrl(a.model_path))}" target="_blank" rel="noopener">3D model (.glb)</a>` : '';
+    const buttons = [
+        a.status !== 'approved' ? `<button class="go" data-act="approved" data-id="${a.id}">Approve</button>` : '',
+        a.status !== 'rejected' ? `<button data-act="rejected" data-id="${a.id}">Reject</button>` : '',
+        a.status !== 'pending' ? `<button data-act="pending" data-id="${a.id}">Back to pending</button>` : '',
+        `<button class="bad" data-del="${a.id}" data-image="${esc(a.image_path)}" data-model="${esc(a.model_path || '')}">Delete</button>`,
+    ].join('');
+    return `<article class="row">
+        <a href="${esc(publicUrl(a.image_path))}" target="_blank" rel="noopener"><img src="${esc(publicUrl(a.image_path))}" alt=""></a>
+        <div>
+            <h3>${esc(a.title)}</h3>
+            <p><span class="tag">${esc(a.type)}</span>${a.category ? `<span class="tag">${esc(a.category)}</span>` : ''}</p>
+            <p class="muted">by ${esc(a.artist)} · ${esc(a.year || 'no year')} · <a href="mailto:${esc(a.email)}">${esc(a.email)}</a></p>
+            <p>${esc(a.description || '')}</p>
+            <p>${model}</p>
+            <div class="actions">${buttons}</div>
+        </div></article>`;
+}
+
+function bookingRow(b) {
+    const options = ['new', 'confirmed', 'cancelled'].map((s) => `<option ${s === b.status ? 'selected' : ''}>${s}</option>`).join('');
+    return `<article class="row" style="grid-template-columns:1fr">
+        <div>
+            <h3>${esc(b.name)} · ${esc(b.visit_date)} · ${esc(b.visit_time)}</h3>
+            <p class="muted">${esc(b.visitors)} visitor(s) · ${esc(b.tour_type || '')} · <a href="mailto:${esc(b.email)}">${esc(b.email)}</a> · ${esc(b.phone || 'no phone')}</p>
+            <p>${esc(b.notes || '')}</p>
+            <div class="actions"><select data-booking="${b.id}">${options}</select></div>
+        </div></article>`;
+}
+
+async function refresh() {
+    try {
+        const artworks = await api('artworks?select=*&order=created_at.desc');
+        const fill = (id, status, empty) => {
+            const list = artworks.filter((a) => a.status === status);
+            $(id).innerHTML = list.length ? list.map(artworkRow).join('') : `<p class="muted">${empty}</p>`;
+        };
+        fill('pendingList', 'pending', 'Nothing is waiting for approval.');
+        fill('approvedList', 'approved', 'No uploaded artworks are approved yet.');
+        fill('rejectedList', 'rejected', 'None.');
+        const bookings = await api('bookings?select=*&order=created_at.desc');
+        $('bookingList').innerHTML = bookings.length ? bookings.map(bookingRow).join('') : '<p class="muted">No bookings yet.</p>';
+    } catch (err) {
+        $('pendingList').innerHTML = `<p class="error">Could not load the data: ${esc(err.message)}</p>`;
+    }
+}
+
+/* ----- Approve / reject / delete / booking status ----- */
+$('dashboard').addEventListener('click', async (e) => {
+    const btn = e.target.closest('button');
+    if (!btn) return;
+    try {
+        if (btn.dataset.act) {
+            await api(`artworks?id=eq.${btn.dataset.id}`, { method: 'PATCH', body: JSON.stringify({ status: btn.dataset.act }), headers: { Prefer: 'return=minimal' } });
+        } else if (btn.dataset.del) {
+            if (!confirm('Delete this artwork and its files for good?')) return;
+            await api(`artworks?id=eq.${btn.dataset.del}`, { method: 'DELETE', headers: { Prefer: 'return=minimal' } });
+            for (const path of [btn.dataset.image, btn.dataset.model].filter(Boolean)) {
+                await fetch(`${CONFIG.supabaseUrl}/storage/v1/object/${CONFIG.bucket}/${path}`, {
+                    method: 'DELETE', headers: { apikey: CONFIG.supabaseAnonKey, Authorization: `Bearer ${token}` } }).catch(() => {});
+            }
+        } else return;
+        refresh();
+    } catch (err) { alert(`That did not work: ${err.message}`); }
+});
+
+$('dashboard').addEventListener('change', async (e) => {
+    const sel = e.target.closest('select[data-booking]');
+    if (!sel) return;
+    try {
+        await api(`bookings?id=eq.${sel.dataset.booking}`, { method: 'PATCH', body: JSON.stringify({ status: sel.value }), headers: { Prefer: 'return=minimal' } });
+    } catch (err) { alert(`That did not work: ${err.message}`); }
+});
+</script>
+</body>
+</html>

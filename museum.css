@@ -1,0 +1,131 @@
+/* =====================================================================
+   museum.css — interface of the 3D museum (museum.html)
+   ===================================================================== */
+:root { --gold: #d4af37; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; overflow: hidden; background: #070605; color: #f1e9d8; font-family: 'DM Sans', sans-serif; }
+[hidden] { display: none !important; }
+
+/* ---------- Header ---------- */
+.museum-header {
+    position: fixed; inset: 0 0 auto 0; z-index: 20;
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    padding: 14px 28px;
+    background: linear-gradient(rgba(0,0,0,.85), transparent);
+}
+.museum-logo { display: flex; flex-direction: column; text-decoration: none; color: var(--gold);
+    font-family: 'Playfair Display', serif; font-size: 22px; letter-spacing: .3em; }
+.museum-logo small { font: 11px 'DM Sans', sans-serif; letter-spacing: .2em; color: #b9a56a; }
+
+.header-right { display: flex; align-items: center; gap: 14px; }
+
+.hall-tabs { display: flex; gap: 8px; }
+.hall-tab {
+    padding: 11px 22px; cursor: pointer; border-radius: 30px;
+    background: rgba(8,6,4,.7); color: #cdbb85; border: 1px solid rgba(212,175,55,.5);
+    font: 600 11px 'DM Sans', sans-serif; letter-spacing: .22em; transition: .2s;
+}
+.hall-tab:hover { border-color: var(--gold); color: var(--gold); }
+.hall-tab.active { background: var(--gold); color: #000; border-color: var(--gold); }
+
+/* sun, moon and speaker buttons sit side by side */
+.icon-group { display: flex; gap: 6px; }
+.icon-btn {
+    width: 38px; height: 38px; border-radius: 50%; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center;
+    background: rgba(8,6,4,.7); color: #cdbb85; border: 1px solid rgba(212,175,55,.5); transition: .2s;
+}
+.icon-btn:hover { border-color: var(--gold); color: var(--gold); }
+.icon-btn.active { background: var(--gold); color: #000; border-color: var(--gold); }
+.icon-btn.muted .on { display: none; }
+.icon-btn:not(.muted) .off { display: none; }
+.icon-btn.unavailable { opacity: .45; }
+
+.exit-museum { color: var(--gold); text-decoration: none; font-size: 12px; letter-spacing: .2em;
+    padding: 10px 18px; border: 1px solid var(--gold); border-radius: 3px; transition: .2s; white-space: nowrap; }
+.exit-museum:hover { background: var(--gold); color: #000; }
+
+/* ---------- Scene ---------- */
+.museum-scene { position: fixed; inset: 0; }
+.museum-scene canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+
+.fade { position: fixed; inset: 0; z-index: 70; background: #000; opacity: 0; pointer-events: none; transition: opacity .35s; }
+.fade.on { opacity: 1; }
+
+.load-status { position: absolute; top: 84px; left: 0; right: 0; text-align: center; z-index: 15;
+    font-size: 11px; letter-spacing: .25em; color: var(--gold); text-shadow: 0 1px 6px #000; pointer-events: none; padding: 0 70px; }
+.load-status:empty { display: none; }
+
+/* ---------- Start screen ---------- */
+.start-screen {
+    position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 14px; text-align: center; padding: 24px;
+    background: radial-gradient(ellipse at 50% 35%, #2a2113, #070605 70%);
+}
+.start-eyebrow { font-size: 12px; letter-spacing: .35em; color: var(--gold); }
+.start-screen h1 { font-family: 'Playfair Display', serif; font-weight: 500; font-size: clamp(2rem, 6vw, 3.4rem); color: var(--gold); }
+.start-status { font-size: 14px; letter-spacing: .12em; color: #cdbb85; min-height: 1.4em; }
+.start-btn {
+    margin-top: 8px; padding: 15px 36px; cursor: pointer; border-radius: 40px;
+    background: var(--gold); color: #000; border: 0; font: 700 13px 'DM Sans', sans-serif; letter-spacing: .25em; transition: .2s;
+}
+.start-btn:hover:not(:disabled) { filter: brightness(1.12); transform: translateY(-1px); }
+.start-btn:disabled { opacity: .45; cursor: wait; }
+.start-tip { font-size: 12px; letter-spacing: .08em; color: #8d7f58; max-width: 360px; }
+
+/* ---------- Left / right arrows (only while viewing an artwork) ---------- */
+.side-arrow {
+    position: absolute; top: 50%; transform: translateY(-50%); z-index: 40;
+    width: 56px; height: 56px; border-radius: 50%; cursor: pointer;
+    background: rgba(8,6,4,.78); color: var(--gold); border: 1px solid var(--gold);
+    font-size: 22px; transition: .2s; backdrop-filter: blur(4px);
+}
+.side-arrow.left { left: 22px; }
+.side-arrow.right { right: 22px; }
+.side-arrow:hover { background: var(--gold); color: #000; }
+
+/* ---------- Description panel (beside the artwork on wide screens) ---------- */
+.info-card {
+    position: absolute; z-index: 6;
+    left: 50%; bottom: 44px; transform: translateX(-50%);
+    width: min(480px, calc(100vw - 120px)); max-height: 42vh; overflow-y: auto;
+    padding: 20px 24px 16px; text-align: left;
+    background: rgba(8,6,4,.9); border: 1px solid var(--gold); border-radius: 4px;
+}
+body.side-layout .info-card {
+    left: auto; right: 96px; top: 50%; bottom: auto; transform: translateY(-50%);
+    width: min(380px, 32vw); max-height: 70vh;
+}
+.info-close { position: absolute; top: 8px; right: 10px; width: 28px; height: 28px; cursor: pointer;
+    background: transparent; color: #b9a56a; border: 0; font-size: 15px; }
+.info-close:hover { color: var(--gold); }
+.info-eyebrow { font-size: 10px; letter-spacing: .25em; color: #8d7f58; margin-bottom: 8px; padding-right: 28px; }
+.info-card h3 { font-family: 'Playfair Display', serif; font-weight: 500; font-size: 24px; line-height: 1.2; color: var(--gold); }
+.info-meta { font-size: 11px; letter-spacing: .12em; color: #b9a56a; margin-top: 6px; }
+.info-desc { font-size: 14px; line-height: 1.65; margin-top: 12px; color: #e6dcc3; }
+.info-desc:empty { display: none; }
+.more-btn { margin-top: 12px; padding: 6px 14px; cursor: pointer; border-radius: 30px;
+    background: transparent; color: var(--gold); border: 1px solid rgba(212,175,55,.6);
+    font: 600 10px 'DM Sans', sans-serif; letter-spacing: .18em; transition: .2s; }
+.more-btn:hover { background: var(--gold); color: #000; }
+.info-credit { font-size: 11px; margin-top: 12px; color: #8d7f58; }
+.info-credit:empty { display: none; }
+
+/* ---------- Bottom hint ---------- */
+.museum-instructions { position: absolute; bottom: 10px; left: 0; right: 0; text-align: center;
+    font-size: 10px; letter-spacing: .22em; color: #b9a56a; text-shadow: 0 1px 6px #000; pointer-events: none; padding: 0 20px; }
+
+/* ---------- Small screens ---------- */
+@media (max-width: 900px) {
+    .museum-header { flex-wrap: wrap; padding: 10px 14px; row-gap: 8px; }
+    .header-right { flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+    .hall-tab { padding: 9px 12px; font-size: 9px; letter-spacing: .12em; }
+    .icon-btn { width: 34px; height: 34px; }
+    .exit-museum { padding: 8px 12px; font-size: 10px; }
+    .load-status { top: 120px; }
+    .side-arrow { width: 44px; height: 44px; font-size: 18px; }
+    .side-arrow.left { left: 6px; }
+    .side-arrow.right { right: 6px; }
+    .info-card { width: calc(100vw - 110px); bottom: 36px; }
+    .museum-instructions { font-size: 9px; letter-spacing: .12em; }
+}
